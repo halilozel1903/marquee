@@ -1,3 +1,4 @@
+import AVKit
 import SwiftUI
 
 struct DetailView: View {
@@ -5,7 +6,7 @@ struct DetailView: View {
 
     @Environment(\.catalogClient) private var client
     @Environment(\.openURL) private var openURL
-    @FocusState private var isStoreFocused: Bool
+    @State private var trailer: AVPlayer?
     @State private var detail: CatalogDetail?
     @State private var phase: DetailPhase = .loading
     @State private var retryToken = 0
@@ -26,6 +27,11 @@ struct DetailView: View {
         .task(id: "\(item.id)|\(retryToken)") {
             await load()
         }
+        .fullScreenCover(isPresented: isTrailerShown) {
+            VideoPlayer(player: trailer)
+                .ignoresSafeArea()
+                .onAppear { trailer?.play() }
+        }
     }
 
     private var artwork: some View {
@@ -44,6 +50,17 @@ struct DetailView: View {
         }
         .frame(width: 420, height: 630)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var isTrailerShown: Binding<Bool> {
+        Binding {
+            trailer != nil
+        } set: { isShown in
+            if !isShown {
+                trailer?.pause()
+                trailer = nil
+            }
+        }
     }
 
     private var artworkPlaceholder: some View {
@@ -80,21 +97,22 @@ struct DetailView: View {
 
             synopsisBlock
 
-            if let storeURL = detail?.storeURL {
-                Button {
-                    openURL(storeURL)
-                } label: {
-                    Text("View in the Store")
-                        .font(.title3.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+            HStack(spacing: 24) {
+                if let trailerURL = detail?.trailerURL {
+                    Button("Play Trailer", systemImage: "play.fill") {
+                        trailer = AVPlayer(url: trailerURL)
+                    }
+                    .tint(CinemaTheme.button)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(CinemaTheme.button)
-                .focused($isStoreFocused)
-                .padding(.top, 8)
-                .onAppear { isStoreFocused = true }
+                if let storeURL = detail?.storeURL {
+                    Button("View in the Store", systemImage: "bag") {
+                        openURL(storeURL)
+                    }
+                }
             }
+            .buttonStyle(.bordered)
+            .focusSection()
+            .padding(.top, 8)
         }
         .frame(maxWidth: 900, alignment: .leading)
     }
@@ -142,7 +160,7 @@ struct DetailView: View {
                 EmptyStateView(
                     symbol: "film",
                     title: "Unavailable in this store",
-                    message: "This title has no Turkey store listing to open."
+                    message: "This title has no page in the store of your region."
                 )
             }
         case .loaded:

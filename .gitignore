@@ -1,17 +1,9 @@
-# Xcode
-DerivedData/
-build/
-*.xcuserstate
-xcuserdata/
-*.moved-aside
-*.hmap
-*.ipa
-*.dSYM.zip
-*.dSYM
-
-# Swift Package Manager
-.build/
-.swiftpm/
-
-# macOS
 .DS_Store
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+Secrets.xcconfig
+/screenshots/
+.github/ui-tests/UITests.xcodeproj/
+.build/

@@ -36,6 +36,7 @@ struct CatalogDetail: Hashable, Sendable {
     let artworkURL: URL?
     /// Movies use the lookup `trackViewUrl`. Seasons use `collectionViewUrl`.
     let storeURL: URL?
+    let trailerURL: URL?
     let contentRating: String?
     let kind: MediaKind
 }

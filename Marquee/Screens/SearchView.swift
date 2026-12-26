@@ -6,13 +6,14 @@ struct SearchView: View {
     @State private var query = ""
     @State private var phase: SearchPhase = .prompt
     @State private var retryToken = 0
+    @State private var finishedToken: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 PageHeader(
                     title: "Search",
-                    subtitle: "Find a movie or series in the Turkey store."
+                    subtitle: "Find a movie or series."
                 )
                 results
             }
@@ -46,12 +47,12 @@ struct SearchView: View {
             EmptyStateView(
                 symbol: "magnifyingglass",
                 title: "Search the catalog",
-                message: "Move to Search and enter at least two letters. Results update from the Turkey store as you type."
+                message: "Move to Search and enter at least two letters. The results follow as you type."
             )
         case .loading:
             LoadingStateView(
                 title: "Searching",
-                message: "Looking through the Turkey store."
+                message: "Looking through the store."
             )
         case .failed:
             ErrorStateView(
@@ -63,7 +64,7 @@ struct SearchView: View {
             EmptyStateView(
                 symbol: "magnifyingglass",
                 title: "No matches",
-                message: "Nothing in the Turkey store matches “\(trimmedQuery)”."
+                message: "Nothing in the store matches “\(trimmedQuery)”."
             )
         case .results(let items):
             VStack(alignment: .leading, spacing: 8) {
@@ -91,15 +92,19 @@ struct SearchView: View {
         let term = trimmedQuery
         guard term.count >= 2 else {
             phase = .prompt
+            finishedToken = nil
             return
         }
 
+        // Coming back from a detail page keeps the results.
+        guard finishedToken != searchToken else { return }
         phase = .loading
         do {
             try await Task.sleep(for: .milliseconds(350))
             let items = try await client.search(term: term)
             guard !Task.isCancelled else { return }
             phase = items.isEmpty ? .empty : .results(items)
+            finishedToken = searchToken
         } catch {
             guard !CatalogFailure.isCancellation(error) else { return }
             phase = .failed

@@ -1,70 +1,70 @@
 # Marquee
 
-A native Apple TV catalog for movies and series. SwiftUI, tvOS 17+, no API key.
+[![CI](https://github.com/halilozel1903/marquee/actions/workflows/ci.yml/badge.svg)](https://github.com/halilozel1903/marquee/actions/workflows/ci.yml)
+![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
+![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
+![tvOS 17+](https://img.shields.io/badge/tvOS-17%2B-000000?logo=apple&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Marquee is built for a television: poster rails, a four-tab bar, and a focus highlight you can drive with the remote. It reads Apple's public store over HTTPS. There is no account and no backend. It is an independent app, not part of the Apple TV brand.
+The movie and series charts of the Apple store on your Apple TV, with search and trailers. No account and no API key.
 
-## Quick start
+<!-- shots -->
 
-Requirements: macOS, Xcode 15 or later, the tvOS 17 SDK, and a network connection.
+## Features
 
-```text
-open Marquee.xcodeproj
-```
+- **Home** has the top movies and the top series in two rails. **Movies** and **Series** show the full charts.
+- **Search** finds movies and series together while you type.
+- The page of a title has the poster, the credit, the genre, the release date, the rating and the story. Play the trailer there, or open the title in the store.
+- The charts come from the store of the region that is set on the Apple TV.
+- Every list has its own state for loading, for nothing found and for a failed request, with a button to try again.
+- Made for the remote: large posters, a gold edge around the one in focus, and VoiceOver labels.
 
-1. Select the **Marquee** scheme.
-2. Set the run destination to an **Apple TV** simulator, not **Any tvOS Device**.
-3. Press Run.
+## Run it
 
-The simulator target uses `CODE_SIGN_IDENTITY = -`, so no development team is required. A physical Apple TV needs your own team in Signing & Capabilities.
+Open `Marquee.xcodeproj` in Xcode 16 or later, choose an **Apple TV** simulator and press Run. For a real Apple TV, choose your team in Signing & Capabilities.
 
 <details>
-<summary>No supported tvOS devices are available</summary>
+<summary>There is no Apple TV simulator in the list</summary>
 
-Xcode shows that message when the tvOS simulator platform is missing, or when no Apple TV simulator exists. Marquee does not run on Mac or iPhone.
-
-1. **Xcode → Settings → Platforms** (older Xcode: **Components**). Download **tvOS 17** or newer.
-2. **Window → Devices and Simulators → Simulators → +**.
-3. Device Type: **Apple TV**. OS: the tvOS version you downloaded.
-4. Choose that simulator in the toolbar and press Run.
+1. Open **Xcode → Settings → Components** and download tvOS.
+2. Open **Window → Devices and Simulators → Simulators** and press **+**.
+3. Choose an Apple TV as the device type.
 
 </details>
 
-## What you can do
+## How it is built
 
-| Tab | What it shows |
-| --- | --- |
-| Home | Top movies and top series, side by side in poster rails |
-| Movies | The movie chart as a grid |
-| Series | The series chart as a grid |
-| Search | Movies and series together, from the system search field |
+| Part | What is in it |
+|---|---|
+| [`Catalog`](Marquee/Catalog) | The client of the store and the decoders |
+| [`Models`](Marquee/Models) | A title in a list and the details of a title |
+| [`Screens`](Marquee/Screens) | Home, the grids, search and the page of a title |
+| [`Components`](Marquee/Components) | Posters, rails and the views for loading and errors |
+| [`Tests`](Tests/CatalogTests.swift) | Tests of the decoders |
+| [`.github/ui-tests`](.github/ui-tests/Tests) | Tests that use the app with a remote in the simulator |
 
-Open a poster for artwork, credit, genre, release date, and synopsis. **View in the Store** opens the title on Apple's store. Loading, empty, and failed requests each have their own state, and a failed request can be retried.
+The catalog doesn't import SwiftUI views, so its tests also run on Linux:
 
-The remote moves left and right along a rail, and up and down between rails. The focused poster scales and picks up a gold edge.
-
-## Layout
-
-```text
-Marquee.xcodeproj     target and shared scheme
-Marquee/
-  MarqueeApp.swift    entry
-  Models/             titles and detail records
-  Catalog/            store client and decoders
-  Screens/            home, grids, search, detail
-  Components/         posters, rails, status views
-  Theme/              color and screen metrics
+```bash
+swift test
 ```
 
-## Catalog
+## Where the data comes from
 
-Charts and search use the Turkey store (`country=tr`). The interface is English.
+| Data | Source |
+|---|---|
+| Movie chart | `https://itunes.apple.com/us/rss/topmovies/limit=40/json` |
+| Series chart | `https://itunes.apple.com/us/rss/toptvseasons/limit=40/json` |
+| Search and details | [iTunes Search API](https://performance-partners.apple.com/search-api) |
 
-Each chart asks two feeds at once and shows the first list that returns titles. A slow host does not block the other.
+`us` is replaced by your region. Marquee is an independent project and is not affiliated with Apple. The posters and texts belong to their owners.
 
-| Chart | Feeds |
-| --- | --- |
-| Movies | [Marketing Tools](https://rss.applemarketingtools.com/api/v2/tr/movies/top-movies/40/movies.json) and [iTunes top movies](https://itunes.apple.com/tr/rss/topmovies/limit=40/json) |
-| Series | [Marketing Tools](https://rss.applemarketingtools.com/api/v2/tr/tv-shows/top-tv-seasons/40/tv-seasons.json) and [iTunes top TV seasons](https://itunes.apple.com/tr/rss/toptvseasons/limit=40/json) |
+## Contributing
 
-Search uses the [iTunes Search API](https://itunes.apple.com/search) after two characters. Detail uses `https://itunes.apple.com/lookup?id=ID&country=tr`. If lookup fails, the chart synopsis stays on screen.
+Issues and pull requests are welcome.
+
+If this project helps you, you can [buy me a coffee](https://www.buymeacoffee.com/halilozel1903).
+
+## License
+
+The code is available under the [MIT License](LICENSE).

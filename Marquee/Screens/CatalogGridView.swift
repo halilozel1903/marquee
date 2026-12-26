@@ -65,22 +65,23 @@ struct CatalogGridView: View {
     private var subtitle: String {
         switch kind {
         case .movie:
-            "The current top films in the Turkey store."
+            "The top films in the \(Store.regionName) store."
         case .series:
-            "The current top series in the Turkey store."
+            "The top series in the \(Store.regionName) store."
         }
     }
 
     private var emptyMessage: String {
         switch kind {
         case .movie:
-            "The Turkey store has no films on the top movies chart right now."
+            "This store has no films on the top movies chart right now."
         case .series:
-            "The Turkey store has no series on the top series chart right now."
+            "This store has no series on the top series chart right now."
         }
     }
 
     private func load() async {
+        guard !phase.isLoaded else { return }
         phase = .loading
         do {
             let items = try await fetch()
