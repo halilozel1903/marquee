@@ -10,22 +10,22 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 PageHeader(
-                    eyebrow: "TURKEY STORE",
+                    eyebrow: Store.regionName.uppercased(),
                     title: "Marquee",
-                    subtitle: "Movies and series at the top of the Turkey chart."
+                    subtitle: "The movies and series at the top of the charts."
                 )
                 .padding(.bottom, 12)
 
                 section(
                     title: "Top Movies",
                     phase: movies,
-                    emptyMessage: "No films are charting in the Turkey store right now.",
+                    emptyMessage: "No films are charting in this store right now.",
                     retry: { Task { await loadMovies() } }
                 )
                 section(
                     title: "Top Series",
                     phase: series,
-                    emptyMessage: "No series are charting in the Turkey store right now.",
+                    emptyMessage: "No series are charting in this store right now.",
                     retry: { Task { await loadSeries() } }
                 )
             }
@@ -89,6 +89,8 @@ struct HomeView: View {
     }
 
     private func loadMovies() async {
+        // The task of the view starts again when a detail page closes. A chart that is there stays.
+        guard !movies.isLoaded else { return }
         movies = .loading
         do {
             let items = try await client.topMovies()
@@ -103,6 +105,7 @@ struct HomeView: View {
     }
 
     private func loadSeries() async {
+        guard !series.isLoaded else { return }
         series = .loading
         do {
             let items = try await client.topSeries()

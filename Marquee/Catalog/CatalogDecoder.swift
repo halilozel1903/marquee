@@ -6,7 +6,8 @@ enum CatalogFormatting {
             "movie", "movies", "film", "films",
             "tv show", "tv shows", "tv season", "tv seasons", "all",
         ]
-        let cleaned = names
+        let cleaned =
+            names
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
         let specific = cleaned.filter { !generic.contains($0.lowercased()) }
@@ -52,7 +53,8 @@ enum CatalogFormatting {
         if let regex = try? NSRegularExpression(pattern: #"\d+x\d+bb"#) {
             let range = NSRange(raw.startIndex..<raw.endIndex, in: raw)
             if let match = regex.matches(in: raw, range: range).last,
-               let swiftRange = Range(match.range, in: raw) {
+                let swiftRange = Range(match.range, in: raw)
+            {
                 raw.replaceSubrange(swiftRange, with: "600x900bb")
             }
         }
@@ -78,174 +80,81 @@ enum CatalogFormatting {
     }
 }
 
-enum ChartDecoder {
-    static func items(from data: Data, kind: MediaKind) throws -> [CatalogItem] {
-        let root = try JSONValue.parse(data: data)
-        guard let feed = root["feed"] else {
-            throw CatalogError.unavailable
-        }
+/// A chart of the iTunes RSS feeds.
+struct Chart: Decodable {
+    let entries: [ChartEntry]
 
-        if let resultsValue = feed["results"] {
-            guard let results = resultsValue.array else {
-                throw CatalogError.unavailable
-            }
-            return results.enumerated().compactMap { index, item in
-                marketingItem(item, rank: index + 1, kind: kind)
-            }
-        }
-
-        guard let entry = feed["entry"] else {
-            return []
-        }
-        let values: [JSONValue]
-        if let many = entry.array {
-            values = many
-        } else if case .object = entry {
-            values = [entry]
+    init(from decoder: Decoder) throws {
+        let feed = try decoder.container(keyedBy: CodingKeys.self).nestedContainer(keyedBy: CodingKeys.self, forKey: .feed)
+        // With one title, the feed has an object in place of the list. With none, it has nothing.
+        if let one = try? feed.decode(ChartEntry.self, forKey: .entry) {
+            entries = [one]
         } else {
-            return []
-        }
-
-        let parsed = values.enumerated().compactMap { index, item in
-            rssItem(item, rank: index + 1, kind: kind)
-        }
-        if !values.isEmpty, parsed.isEmpty {
-            throw CatalogError.unavailable
-        }
-        return parsed
-    }
-
-    private static func marketingItem(_ item: JSONValue, rank: Int, kind: MediaKind) -> CatalogItem? {
-        guard let id = item["id"]?.text, !id.isEmpty else { return nil }
-        guard let title = item["name"]?.text, !title.isEmpty else { return nil }
-        let genres = item["genres"]?.array?.compactMap { $0["name"]?.text } ?? []
-        return CatalogItem(
-            id: id,
-            title: title,
-            artistName: item["artistName"]?.text ?? "",
-            genre: CatalogFormatting.genre(from: genres),
-            releaseDate: CatalogFormatting.date(from: item["releaseDate"]?.text),
-            synopsis: nil,
-            artworkURL: CatalogFormatting.posterURL(from: item["artworkUrl100"]?.text),
-            kind: kind,
-            rank: rank
-        )
-    }
-
-    private static func rssItem(_ entry: JSONValue, rank: Int, kind: MediaKind) -> CatalogItem? {
-        guard let id = entry["id"]?["attributes"]?["im:id"]?.text, !id.isEmpty else { return nil }
-        guard let title = entry["im:name"]?.label ?? entry["im:name"]?.text, !title.isEmpty else { return nil }
-        return CatalogItem(
-            id: id,
-            title: CatalogFormatting.plain(title),
-            artistName: CatalogFormatting.plain(entry["im:artist"]?.label ?? ""),
-            genre: CatalogFormatting.genre(from: genreNames(in: entry)),
-            releaseDate: CatalogFormatting.date(from: entry["im:releaseDate"]?.label),
-            synopsis: CatalogFormatting.synopsis(entry["summary"]?.label, nil),
-            artworkURL: CatalogFormatting.posterURL(from: artworkString(in: entry)),
-            kind: kind,
-            rank: rank
-        )
-    }
-
-    private static func genreNames(in entry: JSONValue) -> [String] {
-        let categories: [JSONValue]
-        if let many = entry["category"]?.array {
-            categories = many
-        } else if let one = entry["category"] {
-            categories = [one]
-        } else {
-            return []
-        }
-        return categories.compactMap { category in
-            category["attributes"]?["term"]?.text
-                ?? category["attributes"]?["label"]?.text
-                ?? category.label
+            entries = try feed.decodeIfPresent([ChartEntry].self, forKey: .entry) ?? []
         }
     }
 
-    private static func artworkString(in entry: JSONValue) -> String? {
-        guard let images = entry["im:image"]?.array, !images.isEmpty else { return nil }
-        let best = images.max { lhs, rhs in
-            height(lhs) < height(rhs)
+    func items(kind: MediaKind) -> [CatalogItem] {
+        entries.enumerated().map { index, entry in
+            CatalogItem(
+                id: entry.id.attributes.id,
+                title: CatalogFormatting.plain(entry.name.label),
+                artistName: CatalogFormatting.plain(entry.artist?.label ?? ""),
+                genre: (entry.category?.attributes.term).flatMap { CatalogFormatting.genre(from: [$0]) },
+                releaseDate: CatalogFormatting.date(from: entry.releaseDate?.label),
+                synopsis: CatalogFormatting.synopsis(entry.summary?.label, nil),
+                // The last picture is the largest.
+                artworkURL: CatalogFormatting.posterURL(from: entry.images?.last?.label),
+                kind: kind,
+                rank: index + 1
+            )
         }
-        return best?.label ?? best?.text
     }
 
-    private static func height(_ image: JSONValue) -> Int {
-        Int(image["attributes"]?["height"]?.text ?? "") ?? 0
+    private enum CodingKeys: String, CodingKey {
+        case feed, entry
     }
 }
 
-enum JSONValue {
-    case string(String)
-    case number(Double)
-    case bool(Bool)
-    case object([String: JSONValue])
-    case array([JSONValue])
-    case null
-
-    static func parse(data: Data) throws -> JSONValue {
-        let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
-        return wrap(object)
+struct ChartEntry: Decodable {
+    struct Text: Decodable {
+        let label: String
     }
 
-    private static func wrap(_ any: Any) -> JSONValue {
-        switch any {
-        case let value as String:
-            return .string(value)
-        case let value as NSNumber:
-            if CFGetTypeID(value) == CFBooleanGetTypeID() {
-                return .bool(value.boolValue)
+    struct Identifier: Decodable {
+        struct Attributes: Decodable {
+            let id: String
+
+            enum CodingKeys: String, CodingKey {
+                case id = "im:id"
             }
-            return .number(value.doubleValue)
-        case let value as [Any]:
-            return .array(value.map(wrap))
-        case let value as NSArray:
-            return .array(value.map { wrap($0) })
-        case let value as [String: Any]:
-            return .object(value.mapValues(wrap))
-        case let value as NSDictionary:
-            var object: [String: JSONValue] = [:]
-            for (key, nested) in value {
-                if let key = key as? String {
-                    object[key] = wrap(nested)
-                }
-            }
-            return .object(object)
-        default:
-            return .null
         }
+
+        let attributes: Attributes
     }
 
-    subscript(_ key: String) -> JSONValue? {
-        guard case .object(let object) = self else { return nil }
-        return object[key]
-    }
-
-    var array: [JSONValue]? {
-        guard case .array(let values) = self else { return nil }
-        return values
-    }
-
-    var text: String? {
-        switch self {
-        case .string(let value):
-            return value
-        case .number(let value):
-            guard value.rounded(.towardZero) == value,
-                  value <= Double(Int.max),
-                  value >= Double(Int.min) else {
-                return String(value)
-            }
-            return String(Int(value))
-        default:
-            return nil
+    struct Category: Decodable {
+        struct Attributes: Decodable {
+            let term: String
         }
+
+        let attributes: Attributes
     }
 
-    var label: String? {
-        self["label"]?.text
+    let id: Identifier
+    let name: Text
+    let artist: Text?
+    let category: Category?
+    let releaseDate: Text?
+    let summary: Text?
+    let images: [Text]?
+
+    enum CodingKeys: String, CodingKey {
+        case id, category, summary
+        case name = "im:name"
+        case artist = "im:artist"
+        case releaseDate = "im:releaseDate"
+        case images = "im:image"
     }
 }
 
@@ -290,6 +199,7 @@ struct SearchHit: Decodable {
     let trackViewUrl: String?
     let collectionViewUrl: String?
     let contentAdvisoryRating: String?
+    let previewUrl: String?
 
     func catalogItem(assuming assumed: MediaKind?) -> CatalogItem? {
         guard let resolved = resolvedKind(assuming: assumed) else { return nil }
@@ -331,6 +241,7 @@ struct SearchHit: Decodable {
             synopsis: item.synopsis,
             artworkURL: item.artworkURL,
             storeURL: storeRaw.flatMap(URL.init(string:)),
+            trailerURL: nonempty(previewUrl).flatMap(URL.init(string:)),
             contentRating: nonempty(contentAdvisoryRating),
             kind: item.kind
         )
@@ -350,18 +261,20 @@ struct SearchHit: Decodable {
             return .series
         }
         if assumed == .movie,
-           kind == nil,
-           trackId != nil,
-           nonempty(trackName) != nil || nonempty(trackCensoredName) != nil {
+            kind == nil,
+            trackId != nil,
+            nonempty(trackName) != nil || nonempty(trackCensoredName) != nil
+        {
             return .movie
         }
         if assumed == .series,
-           collectionId != nil,
-           nonempty(collectionName) != nil || nonempty(collectionCensoredName) != nil,
-           kind != "feature-movie",
-           kind != "tv-episode",
-           kind != "song",
-           kind != "podcast" {
+            collectionId != nil,
+            nonempty(collectionName) != nil || nonempty(collectionCensoredName) != nil,
+            kind != "feature-movie",
+            kind != "tv-episode",
+            kind != "song",
+            kind != "podcast"
+        {
             return .series
         }
         return nil

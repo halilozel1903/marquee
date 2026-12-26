@@ -5,6 +5,10 @@ enum SectionPhase {
     case loaded([CatalogItem])
     case empty
     case failed
+
+    var isLoaded: Bool {
+        if case .loaded = self { true } else { false }
+    }
 }
 
 struct LoadingStateView: View {
