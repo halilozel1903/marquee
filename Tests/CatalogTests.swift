@@ -97,3 +97,23 @@ struct SearchTests {
         #expect(try hits(#"{"trackId": "text"}, \#(movie)"#).count == 1)
     }
 }
+
+@Suite("Formatting")
+struct FormattingTests {
+    @Test func generalGenresAreLeftOut() {
+        #expect(CatalogFormatting.genre(from: ["Movies", "Drama"]) == "Drama")
+        #expect(CatalogFormatting.genre(from: ["Movies"]) == "Movies")
+        #expect(CatalogFormatting.genre(from: [" "]) == nil)
+    }
+
+    @Test func theLongTextComesFirst() {
+        #expect(CatalogFormatting.synopsis("Long &amp; good", "Short") == "Long & good")
+        #expect(CatalogFormatting.synopsis("", "Short") == "Short")
+        #expect(CatalogFormatting.synopsis(nil, nil) == nil)
+    }
+
+    @Test func postersComeInTheSizeOfTheScreen() {
+        let url = CatalogFormatting.posterURL(from: "https://is1-ssl.mzstatic.com/image/thumb/a/39x60bb.png")
+        #expect(url?.lastPathComponent == "600x900bb.png")
+    }
+}
